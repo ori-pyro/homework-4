@@ -1,11 +1,7 @@
-package main
+package domain
 
 import (
-	"bufio"
-	"errors"
 	"fmt"
-	"io"
-	"os"
 	"regexp"
 	"strings"
 	"unicode/utf8"
@@ -17,15 +13,16 @@ const (
 	maxSMSTextLength = 1000
 )
 
+const (
+	StatusParsed       = "parsed"
+	StatusManualReview = "manual_review"
+)
+
 var (
 	smsTokenRegex = regexp.MustCompile(`[\p{L}\p{N}_]+|[^\s\p{Z}]`)
 	cardWordRegex = regexp.MustCompile(`^карт(а|ы|е|у|ой|ою|ам|ами|ах)?$`)
 	digitsRegex   = regexp.MustCompile(`^[0-9]+$`)
 )
-
-type Request struct {
-	Text string
-}
 
 type Result struct {
 	Last4  string
@@ -34,25 +31,32 @@ type Result struct {
 	Reason string
 }
 
+type InputError string
+
+func (err InputError) Error() string {
+	return string(err)
+}
+
 func validateSMSText(text string) error {
 	if strings.TrimSpace(text) == "" {
-		return errors.New("Поле text должно содержать текст SMS")
+		return InputError("Поле text должно содержать текст SMS")
 	}
 	// Считаем длину SMS в символах.
 	if utf8.RuneCountInString(text) > maxSMSTextLength {
-		return fmt.Errorf("Поле text должно содержать не более %d символов", maxSMSTextLength)
+		return InputError(fmt.Sprintf("Поле text должно содержать не более %d символов", maxSMSTextLength))
 	}
 	return nil
 }
 
-func parse(req Request) (Result, error) {
-	if err := validateSMSText(req.Text); err != nil {
+// Parse проверяет текст и разбирает SMS.
+func Parse(text string) (Result, error) {
+	if err := validateSMSText(text); err != nil {
 		return Result{}, err
 	}
 
-	r := Result{Status: "manual_review"}
+	r := Result{Status: StatusManualReview}
 
-	lower := strings.ToLower(req.Text)
+	lower := strings.ToLower(text)
 	hasBlock := strings.Contains(lower, "заблоки")
 	hasUnblock := strings.Contains(lower, "разблоки")
 	switch {
@@ -79,7 +83,7 @@ func parse(req Request) (Result, error) {
 	}
 
 	r.Last4 = last4
-	r.Status = "parsed"
+	r.Status = StatusParsed
 	return r, nil
 }
 
@@ -109,32 +113,4 @@ func extractCardSuffix(text string) (string, string) {
 		return "", "Не указан номер карты"
 	}
 	return cardNumber[len(cardNumber)-cardSuffixLength:], ""
-}
-
-func main() {
-	if err := runConsole(os.Stdin, os.Stdout); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
-	}
-}
-
-func runConsole(input io.Reader, output io.Writer) error {
-	scanner := bufio.NewScanner(input)
-	for scanner.Scan() {
-		result, validationErr := parse(Request{Text: scanner.Text()})
-		var writeErr error
-		// После ошибки ввода читаем следующее SMS.
-		if validationErr != nil {
-			_, writeErr = fmt.Fprintf(output, "Ошибка ввода: %v\n", validationErr)
-		} else {
-			_, writeErr = fmt.Fprintf(output, "%+v\n", result)
-		}
-		if writeErr != nil {
-			return fmt.Errorf("запись результата: %w", writeErr)
-		}
-	}
-	if err := scanner.Err(); err != nil {
-		return fmt.Errorf("чтение SMS: %w", err)
-	}
-	return nil
 }
