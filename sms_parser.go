@@ -2,11 +2,8 @@ package main
 
 import (
 	"fmt"
-	"io/ioutil"
-	"log"
 	"regexp"
 	"strings"
-	"time"
 )
 
 var cardRegex = regexp.MustCompile(`\d{16}`)
@@ -23,8 +20,6 @@ type Result struct {
 }
 
 func parse(req Request) Result {
-	log.Println("Processing: ", req.Text)
-	
 	r := Result{}
 	
 	if m := cardRegex.FindString(req.Text); m != "" {
@@ -42,10 +37,6 @@ func parse(req Request) Result {
 	} else {
 		r.Type = "unknown"
 	}
-	
-	// Сохраняем в файл для отчёта
-	data := fmt.Sprintf("%v|%s|%s|%s\n", time.Now(), r.Card, r.Phone, r.Type)
-	ioutil.WriteFile("/tmp/parsed.txt", []byte(data), 0644)
 	
 	return r
 }
