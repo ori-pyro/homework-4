@@ -12,7 +12,6 @@ const (
 )
 
 var (
-	phoneRegex    = regexp.MustCompile(`\+?\d{11}`)
 	smsTokenRegex = regexp.MustCompile(`[\p{L}\p{N}_]+|[^\s\p{Z}]`)
 	cardWordRegex = regexp.MustCompile(`^карт(а|ы|е|у|ой|ою|ам|ами|ах)?$`)
 	digitsRegex   = regexp.MustCompile(`^[0-9]+$`)
@@ -24,7 +23,6 @@ type Request struct {
 
 type Result struct {
 	Last4  string
-	Phone  string
 	Type   string
 	Status string
 	Reason string
@@ -32,9 +30,6 @@ type Result struct {
 
 func parse(req Request) Result {
 	r := Result{Status: "manual_review"}
-	if m := phoneRegex.FindString(req.Text); m != "" {
-		r.Phone = m
-	}
 
 	lower := strings.ToLower(req.Text)
 	if strings.Contains(lower, "заблоки") {
