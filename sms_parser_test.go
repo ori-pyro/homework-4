@@ -70,7 +70,10 @@ func TestParseCardNumber(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			got := parse(Request{Text: test.text})
+			got, err := parse(Request{Text: test.text})
+			if err != nil {
+				t.Fatalf("parse() returned an error: %v", err)
+			}
 			if got.Type != test.operation || got.Last4 != test.last4 || got.Status != test.status || got.Reason != test.reason {
 				t.Errorf("parse() = {type: %q, last4: %q, status: %q, reason: %q}, want {%q, %q, %q, %q}",
 					got.Type, got.Last4, got.Status, got.Reason, test.operation, test.last4, test.status, test.reason)
@@ -79,14 +82,46 @@ func TestParseCardNumber(t *testing.T) {
 	}
 }
 
-func TestRunConsoleReadsWholeLines(t *testing.T) {
-	input := strings.NewReader("Заблокируйте карту 1234\r\nРазблокируйте карту 5678")
+func TestParseValidatesText(t *testing.T) {
+	const prefix = "Заблокируйте карту 1234 "
+	atLimit := prefix + strings.Repeat("я", 1000-len([]rune(prefix)))
+
+	tests := []struct {
+		name      string
+		text      string
+		wantError string
+	}{
+		{name: "empty", wantError: "Поле text должно содержать текст SMS"},
+		{name: "whitespace", text: " \t\u00a0", wantError: "Поле text должно содержать текст SMS"},
+		{name: "1000 characters", text: atLimit},
+		{name: "1001 characters", text: atLimit + "я", wantError: "Поле text должно содержать не более 1000 символов"},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			got, err := parse(Request{Text: test.text})
+			if test.wantError != "" {
+				if err == nil || err.Error() != test.wantError || got != (Result{}) {
+					t.Fatalf("parse() = (%+v, %v), want an empty result and error %q", got, err, test.wantError)
+				}
+				return
+			}
+			if err != nil || got.Status != "parsed" || got.Last4 != "1234" {
+				t.Fatalf("parse() = (%+v, %v), want a parsed SMS with last4 1234", got, err)
+			}
+		})
+	}
+}
+
+func TestRunConsoleProcessesLinesIndependently(t *testing.T) {
+	input := strings.NewReader("Заблокируйте карту 1234\r\n \t\r\nРазблокируйте карту 5678")
 	var output strings.Builder
 	if err := runConsole(input, &output); err != nil {
 		t.Fatalf("runConsole() returned an error: %v", err)
 	}
 
 	want := "{Last4:1234 Type:block Status:parsed Reason:}\n" +
+		"Ошибка ввода: Поле text должно содержать текст SMS\n" +
 		"{Last4:5678 Type:unblock Status:parsed Reason:}\n"
 	if got := output.String(); got != want {
 		t.Errorf("runConsole() output = %q, want %q", got, want)

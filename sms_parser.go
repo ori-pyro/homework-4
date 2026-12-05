@@ -2,16 +2,19 @@ package main
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"io"
 	"os"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 )
 
 const (
 	fullCardLength   = 16
 	cardSuffixLength = 4
+	maxSMSTextLength = 1000
 )
 
 var (
@@ -31,7 +34,21 @@ type Result struct {
 	Reason string
 }
 
-func parse(req Request) Result {
+func validateSMSText(text string) error {
+	if strings.TrimSpace(text) == "" {
+		return errors.New("Поле text должно содержать текст SMS")
+	}
+	if utf8.RuneCountInString(text) > maxSMSTextLength {
+		return fmt.Errorf("Поле text должно содержать не более %d символов", maxSMSTextLength)
+	}
+	return nil
+}
+
+func parse(req Request) (Result, error) {
+	if err := validateSMSText(req.Text); err != nil {
+		return Result{}, err
+	}
+
 	r := Result{Status: "manual_review"}
 
 	lower := strings.ToLower(req.Text)
@@ -46,16 +63,16 @@ func parse(req Request) Result {
 	last4, reason := extractCardSuffix(lower)
 	if reason != "" {
 		r.Reason = reason
-		return r
+		return r, nil
 	}
 	if r.Type == "unknown" {
 		r.Reason = "Не определён тип операции"
-		return r
+		return r, nil
 	}
 
 	r.Last4 = last4
 	r.Status = "parsed"
-	return r
+	return r, nil
 }
 
 func extractCardSuffix(text string) (string, string) {
@@ -94,9 +111,15 @@ func main() {
 func runConsole(input io.Reader, output io.Writer) error {
 	scanner := bufio.NewScanner(input)
 	for scanner.Scan() {
-		result := parse(Request{Text: scanner.Text()})
-		if _, err := fmt.Fprintf(output, "%+v\n", result); err != nil {
-			return fmt.Errorf("запись результата: %w", err)
+		result, validationErr := parse(Request{Text: scanner.Text()})
+		var writeErr error
+		if validationErr != nil {
+			_, writeErr = fmt.Fprintf(output, "Ошибка ввода: %v\n", validationErr)
+		} else {
+			_, writeErr = fmt.Fprintf(output, "%+v\n", result)
+		}
+		if writeErr != nil {
+			return fmt.Errorf("запись результата: %w", writeErr)
 		}
 	}
 	if err := scanner.Err(); err != nil {
