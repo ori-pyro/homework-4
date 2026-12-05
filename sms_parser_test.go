@@ -1,6 +1,12 @@
 package main
 
-import "testing"
+import (
+	"errors"
+	"io"
+	"strings"
+	"testing"
+	"testing/iotest"
+)
 
 func TestParseCardNumber(t *testing.T) {
 	tests := []struct {
@@ -70,5 +76,27 @@ func TestParseCardNumber(t *testing.T) {
 					got.Type, got.Last4, got.Status, got.Reason, test.operation, test.last4, test.status, test.reason)
 			}
 		})
+	}
+}
+
+func TestRunConsoleReadsWholeLines(t *testing.T) {
+	input := strings.NewReader("Заблокируйте карту 1234\r\nРазблокируйте карту 5678")
+	var output strings.Builder
+	if err := runConsole(input, &output); err != nil {
+		t.Fatalf("runConsole() returned an error: %v", err)
+	}
+
+	want := "{Last4:1234 Type:block Status:parsed Reason:}\n" +
+		"{Last4:5678 Type:unblock Status:parsed Reason:}\n"
+	if got := output.String(); got != want {
+		t.Errorf("runConsole() output = %q, want %q", got, want)
+	}
+}
+
+func TestRunConsoleReportsReadError(t *testing.T) {
+	readErr := errors.New("input unavailable")
+	err := runConsole(iotest.ErrReader(readErr), io.Discard)
+	if !errors.Is(err, readErr) {
+		t.Errorf("runConsole() error = %v, want %v", err, readErr)
 	}
 }

@@ -1,7 +1,10 @@
 package main
 
 import (
+	"bufio"
 	"fmt"
+	"io"
+	"os"
 	"regexp"
 	"strings"
 )
@@ -82,10 +85,22 @@ func extractCardSuffix(text string) (string, string) {
 }
 
 func main() {
-	for {
-		var text string
-		fmt.Scanln(&text)
-		res := parse(Request{Text: text})
-		fmt.Printf("%+v\n", res)
+	if err := runConsole(os.Stdin, os.Stdout); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
 	}
+}
+
+func runConsole(input io.Reader, output io.Writer) error {
+	scanner := bufio.NewScanner(input)
+	for scanner.Scan() {
+		result := parse(Request{Text: scanner.Text()})
+		if _, err := fmt.Fprintf(output, "%+v\n", result); err != nil {
+			return fmt.Errorf("запись результата: %w", err)
+		}
+	}
+	if err := scanner.Err(); err != nil {
+		return fmt.Errorf("чтение SMS: %w", err)
+	}
+	return nil
 }
