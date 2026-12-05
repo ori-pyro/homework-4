@@ -1,0 +1,12 @@
+# Сборка и тесты Go
+/bin/
+/dist/
+*.exe
+*.test
+*.out
+*.coverprofile
+
+# Локальные переменные окружения
+/.env
+/.env.*
+!/.env.example
