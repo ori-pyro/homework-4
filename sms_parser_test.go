@@ -82,6 +82,21 @@ func TestParseCardNumber(t *testing.T) {
 	}
 }
 
+func TestParseConflictingOperations(t *testing.T) {
+	for _, text := range []string{
+		"Заблокируйте или разблокируйте карту 1234",
+		"Разблокируйте или заблокируйте карту 1234",
+	} {
+		t.Run(text, func(t *testing.T) {
+			want := Result{Status: "manual_review", Reason: "Указаны блокировка и разблокировка"}
+			got, err := parse(Request{Text: text})
+			if err != nil || got != want {
+				t.Fatalf("parse() = (%+v, %v), want (%+v, nil)", got, err, want)
+			}
+		})
+	}
+}
+
 func TestParseValidatesText(t *testing.T) {
 	const prefix = "Заблокируйте карту 1234 "
 	atLimit := prefix + strings.Repeat("я", 1000-len([]rune(prefix)))

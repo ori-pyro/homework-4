@@ -38,6 +38,7 @@ func validateSMSText(text string) error {
 	if strings.TrimSpace(text) == "" {
 		return errors.New("Поле text должно содержать текст SMS")
 	}
+	// Считаем длину SMS в символах.
 	if utf8.RuneCountInString(text) > maxSMSTextLength {
 		return fmt.Errorf("Поле text должно содержать не более %d символов", maxSMSTextLength)
 	}
@@ -52,11 +53,18 @@ func parse(req Request) (Result, error) {
 	r := Result{Status: "manual_review"}
 
 	lower := strings.ToLower(req.Text)
-	if strings.Contains(lower, "заблоки") {
+	hasBlock := strings.Contains(lower, "заблоки")
+	hasUnblock := strings.Contains(lower, "разблоки")
+	switch {
+	case hasBlock && hasUnblock:
+		// При двух операциях оставляем выбор оператору.
+		r.Reason = "Указаны блокировка и разблокировка"
+		return r, nil
+	case hasBlock:
 		r.Type = "block"
-	} else if strings.Contains(lower, "разблоки") {
+	case hasUnblock:
 		r.Type = "unblock"
-	} else {
+	default:
 		r.Type = "unknown"
 	}
 
@@ -81,10 +89,12 @@ func extractCardSuffix(text string) (string, string) {
 	for _, token := range smsTokenRegex.FindAllString(text, -1) {
 		switch {
 		case cardWordRegex.MatchString(token):
+			// После слова «карта» принимаем четыре цифры.
 			inCardContext = true
 		case inCardContext && (token == "№" || token == ":" || token == "*" || token == "или"):
 			continue
 		case (len(token) == fullCardLength || inCardContext && len(token) == cardSuffixLength) && digitsRegex.MatchString(token):
+			// При двух разных номерах нужен ручной разбор.
 			if cardNumber != "" && cardNumber != token {
 				return "", "Указано несколько возможных карт"
 			}
@@ -113,6 +123,7 @@ func runConsole(input io.Reader, output io.Writer) error {
 	for scanner.Scan() {
 		result, validationErr := parse(Request{Text: scanner.Text()})
 		var writeErr error
+		// После ошибки ввода читаем следующее SMS.
 		if validationErr != nil {
 			_, writeErr = fmt.Fprintf(output, "Ошибка ввода: %v\n", validationErr)
 		} else {
