@@ -1,0 +1,143 @@
+openapi: 3.0.3
+info:
+  title: Разбор банковских SMS
+  version: '1.0'
+paths:
+  /sms/parse:
+    post:
+      summary: Разобрать SMS с полным номером карты
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id, text]
+              properties:
+                id:
+                  type: string
+                  minLength: 1
+                  description: Идентификатор сообщения в SMS-канале
+                text:
+                  type: string
+                  minLength: 1
+                  maxLength: 1000
+                  pattern: '\S'
+            example:
+              id: sms-42
+              text: Заблокируйте карту 4242424242424242, потерял
+      responses:
+        '200':
+          description: SMS разобрано или помечено для ручной проверки
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    required: [status, operation, card_number]
+                    properties:
+                      status:
+                        type: string
+                        enum: [parsed]
+                      operation:
+                        type: string
+                        enum: [block, unblock]
+                      card_number:
+                        type: string
+                        description: Полный номер карты, распознанный в SMS
+                        pattern: '^[0-9]+$'
+                  - type: object
+                    required: [status, reason]
+                    properties:
+                      status:
+                        type: string
+                        enum: [manual_review]
+                      reason:
+                        type: string
+              examples:
+                parsed:
+                  summary: Тип операции и полный номер распознаны
+                  value: {status: parsed, operation: block, card_number: '4242424242424242'}
+                manual:
+                  summary: Клиент указал только последние четыре цифры
+                  value: {status: manual_review, reason: Не указан полный номер карты}
+        '400':
+          description: Запрос не прошёл проверку
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example: {error: Поле text должно содержать текст SMS}
+        '500':
+          description: Внутренняя ошибка сервиса
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example: {error: Не удалось обработать SMS}
+  /logs:
+    get:
+      summary: Прочитать статус обработки по ID сообщения
+      parameters:
+        - name: id
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          description: Последняя запись в Log Storage для указанного ID
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, status]
+                properties:
+                  id:
+                    type: string
+                  status:
+                    type: string
+                    enum: [parsed, manual_review]
+              example: {id: sms-42, status: parsed}
+        '400':
+          description: Не указан ID
+        '404':
+          description: Запись с таким ID отсутствует
+        '500':
+          description: Не удалось прочитать Log Storage
+  /metrics:
+    get:
+      summary: Прочитать показатели обработки SMS
+      responses:
+        '200':
+          description: Показатели по сохранённым логам обработки SMS
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [requests, errors, manual_reviews, average_response_ms]
+                properties:
+                  requests:
+                    type: integer
+                    minimum: 0
+                  errors:
+                    type: integer
+                    minimum: 0
+                  manual_reviews:
+                    type: integer
+                    minimum: 0
+                  average_response_ms:
+                    type: number
+                    minimum: 0
+                    nullable: true
+                    description: Среднее время ответа или null при отсутствии логов обработки
+              example: {requests: 100, errors: 2, manual_reviews: 5, average_response_ms: 24.5}
+components:
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string

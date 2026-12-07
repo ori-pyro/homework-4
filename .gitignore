@@ -1,0 +1,28 @@
+# Настройки редакторов
+.obsidian/
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+
+# Локальные инструменты и настройки
+.go-local/
+.local/
+.env
+.env.*
+!.env.example
+
+# Результаты сборки и запуска
+bin/
+dist/
+*.exe
+*.test
+*.out
+*.coverprofile
+*.log
+
+# Промежуточные материалы и данные для ручной проверки
+/.hw2-work-404602/
+/homework 4/sms.json
+/homework 4/test_sms.json
+/homework 4/команды сервера.md
