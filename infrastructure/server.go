@@ -12,7 +12,7 @@ func serve(server *http.Server) error {
 	signal.Notify(interrupt, os.Interrupt)
 	defer signal.Stop(interrupt)
 
-	// Буфер позволяет горутине завершиться после остановки сервера
+	// Буфер позволяет отправить ошибку даже после Ctrl+C
 	stopped := make(chan error, 1)
 	go func() {
 		stopped <- server.ListenAndServe()
@@ -22,7 +22,7 @@ func serve(server *http.Server) error {
 	case err := <-stopped:
 		return err
 	case <-interrupt:
-		// После Ctrl+C ждём текущие запросы перед закрытием журнала
+		// По Ctrl+C ждём завершения активных запросов
 		return server.Shutdown(context.Background())
 	}
 }

@@ -13,6 +13,7 @@ import (
 	"smsparser/domain"
 )
 
+// LogStorage дописывает технические записи в файл журнала
 type LogStorage struct {
 	file    *os.File
 	handler slog.Handler
@@ -56,9 +57,10 @@ func (s *LogStorage) Record(entry domain.LogEntry) error {
 	if err := s.handler.Handle(context.Background(), record); err != nil {
 		return err
 	}
-	return s.file.Sync()
+	return s.file.Sync() // Ждём сохранения записи на диск
 }
 
+// FindStatus возвращает последний статус разбора по ID
 func (s *LogStorage) FindStatus(id string) (string, bool, error) {
 	var status string
 	err := s.read(func(entry domain.LogEntry) {
@@ -70,7 +72,7 @@ func (s *LogStorage) FindStatus(id string) (string, bool, error) {
 }
 
 func (s *LogStorage) read(visit func(domain.LogEntry)) error {
-	// Читаем записи, сохранённые к моменту запроса.
+	// Фиксируем границу чтения под блокировкой записи
 	s.mu.Lock()
 	info, err := s.file.Stat()
 	s.mu.Unlock()

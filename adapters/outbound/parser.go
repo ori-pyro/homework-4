@@ -20,7 +20,7 @@ var (
 	digitsRegex   = regexp.MustCompile(`^[0-9]+$`)
 )
 
-// NewParser настраивает ограничение длины SMS
+// NewParser возвращает функцию разбора с заданным лимитом текста
 func NewParser(maxTextLength int) domain.Parser {
 	return func(text string) (domain.Result, error) {
 		if err := validateText(text, maxTextLength); err != nil {
@@ -34,7 +34,7 @@ func validateText(text string, maxTextLength int) error {
 	if strings.TrimSpace(text) == "" {
 		return domain.InputError("Поле text должно содержать текст SMS")
 	}
-	// Считаем длину SMS в символах
+	// Лимит применяется к числу символов
 	if utf8.RuneCountInString(text) > maxTextLength {
 		return domain.InputError(fmt.Sprintf("Поле text должно содержать не более %d символов", maxTextLength))
 	}
@@ -49,7 +49,7 @@ func analyze(text string) domain.Result {
 	hasUnblock := strings.Contains(lower, "разблоки")
 	switch {
 	case hasBlock && hasUnblock:
-		// При двух операциях оставляем выбор оператору.
+		// Две операции требуют ручного разбора
 		r.Reason = "Указаны блокировка и разблокировка"
 		return r
 	case hasBlock:
@@ -81,12 +81,12 @@ func extractCardSuffix(text string) (string, string) {
 	for _, token := range smsTokenRegex.FindAllString(text, -1) {
 		switch {
 		case cardWordRegex.MatchString(token):
-			// После слова «карта» принимаем четыре цифры.
+			// Слово «карта» позволяет принять четыре цифры номера
 			inCardContext = true
 		case inCardContext && (token == "№" || token == ":" || token == "*" || token == "или"):
 			continue
 		case (len(token) == fullCardLength || inCardContext && len(token) == cardSuffixLength) && digitsRegex.MatchString(token):
-			// При двух разных номерах нужен ручной разбор.
+			// Разные номера требуют ручного разбора
 			if cardNumber != "" && cardNumber != token {
 				return "", "Указано несколько возможных карт"
 			}

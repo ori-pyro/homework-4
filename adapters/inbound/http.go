@@ -42,6 +42,7 @@ type metricsResponse struct {
 	AverageResponseMS *float64 `json:"average_response_ms"`
 }
 
+// NewHTTPHandler связывает три маршрута со сценариями
 func NewHTTPHandler(parseSMS application.ParseSMS, getLogs application.GetLogs, getMetrics application.GetMetrics, maxJSONBodyBytes int64) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /sms/parse", func(w http.ResponseWriter, r *http.Request) {
@@ -57,7 +58,7 @@ func NewHTTPHandler(parseSMS application.ParseSMS, getLogs application.GetLogs, 
 		if parsed, ok := response.(smsResponse); ok {
 			entry.Status = parsed.Status
 		}
-		// Отправляем результат только после сохранения записи
+		// Отправляем результат разбора после записи в журнал
 		if err := parseSMS.Record(entry); err != nil {
 			slog.Error("Ошибка записи журнала", "error", err)
 			writeJSON(w, http.StatusInternalServerError, errorResponse{Error: internalErrorMessage})
@@ -108,7 +109,7 @@ func parseRequest(body io.Reader, execute func(id, text string) (domain.Result, 
 	if err := decoder.Decode(&request); err != nil {
 		return "", http.StatusBadRequest, errorResponse{Error: "Некорректный JSON"}
 	}
-	// В запросе допускается ровно один JSON-объект.
+	// Допускаем один JSON-объект в теле запроса
 	if err := decoder.Decode(&struct{}{}); err != io.EOF {
 		return "", http.StatusBadRequest, errorResponse{Error: "Некорректный JSON"}
 	}

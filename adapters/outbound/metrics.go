@@ -10,6 +10,7 @@ func NewMetrics(logs *LogStorage) Metrics {
 	return Metrics{logs: logs}
 }
 
+// Snapshot считает показатели по записям журнала
 func (m Metrics) Snapshot() (domain.MetricsSnapshot, error) {
 	var snapshot domain.MetricsSnapshot
 	err := m.logs.read(func(entry domain.LogEntry) {

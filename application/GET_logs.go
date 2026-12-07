@@ -2,6 +2,7 @@ package application
 
 import "smsparser/domain"
 
+// GetLogs ищет статус разбора по ID сообщения
 type GetLogs struct {
 	logs domain.LogStorage
 }

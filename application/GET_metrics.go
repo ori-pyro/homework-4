@@ -2,6 +2,7 @@ package application
 
 import "smsparser/domain"
 
+// GetMetrics запрашивает сводку по обработке SMS
 type GetMetrics struct {
 	metrics domain.Metrics
 }

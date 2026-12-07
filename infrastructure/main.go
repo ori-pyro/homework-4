@@ -13,7 +13,7 @@ import (
 	"smsparser/application"
 )
 
-// Настройки сервера из файла config.json
+// Настройки запуска из JSON
 type serverConfig struct {
 	HTTPAddr         string `json:"http_addr"`
 	HTTPTimeout      string `json:"http_timeout"`
@@ -24,7 +24,7 @@ type serverConfig struct {
 
 func main() {
 	if err := runServer(); err != nil {
-		// Печатаем ошибку и завершаем программу с кодом 1
+		// Сбой запуска или остановки даёт код выхода 1
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
@@ -42,7 +42,7 @@ func runServer() error {
 		return fmt.Errorf("разбор %s: %w", configPath, err)
 	}
 
-	// Проверяем обязательные настройки
+	// Проверяем обязательные поля, лимиты и тайм-аут
 	if config.HTTPAddr == "" || config.LogFile == "" {
 		return fmt.Errorf("в %s укажите http_addr и log_file", configPath)
 	}
@@ -54,7 +54,7 @@ func runServer() error {
 		return fmt.Errorf("http_timeout должен быть положительным интервалом, получено %q", config.HTTPTimeout)
 	}
 
-	// Открываем журнал и закрываем его после остановки сервера
+	// Создаём папку журнала при первом запуске
 	if err := os.MkdirAll(filepath.Dir(config.LogFile), 0700); err != nil {
 		return fmt.Errorf("создание папки журнала: %w", err)
 	}
@@ -62,7 +62,7 @@ func runServer() error {
 	if err != nil {
 		return fmt.Errorf("открытие журнала: %w", err)
 	}
-	defer logs.Close()
+	defer logs.Close() // Закрываем журнал после остановки сервера
 
 	// Подключаем три сценария к HTTP-обработчику
 	parseSMS := application.NewParseSMS(outbound.NewParser(config.MaxSMSTextLength), logs)

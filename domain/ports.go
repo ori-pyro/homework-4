@@ -7,8 +7,10 @@ const (
 	StatusManualReview = "manual_review"
 )
 
+// Parser задаёт сигнатуру функции разбора SMS
 type Parser func(text string) (Result, error)
 
+// Result содержит операцию и цифры карты либо причину ручного разбора
 type Result struct {
 	Last4  string
 	Type   string
@@ -16,12 +18,14 @@ type Result struct {
 	Reason string
 }
 
+// InputError обозначает ошибку во входных данных
 type InputError string
 
 func (err InputError) Error() string {
 	return string(err)
 }
 
+// LogEntry содержит технические данные одного запроса разбора
 type LogEntry struct {
 	Time       time.Time `json:"time"`
 	ID         string    `json:"id,omitempty"`
@@ -30,11 +34,13 @@ type LogEntry struct {
 	DurationMS float64   `json:"duration_ms"`
 }
 
+// LogStorage сохраняет записи и ищет статус разбора по ID
 type LogStorage interface {
 	Record(entry LogEntry) error
 	FindStatus(id string) (string, bool, error)
 }
 
+// Metrics возвращает сводку по обработке SMS
 type Metrics interface {
 	Snapshot() (MetricsSnapshot, error)
 }

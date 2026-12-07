@@ -42,6 +42,7 @@ func newTestHTTPHandler(parse domain.Parser, logs *outbound.LogStorage) http.Han
 	)
 }
 
+// Проверяет коды и JSON-ответы POST при разборе и ошибках
 func TestPostSMS(t *testing.T) {
 	tests := []struct {
 		name        string
@@ -105,11 +106,12 @@ func TestPostSMS(t *testing.T) {
 			want:   map[string]string{"error": "Некорректный JSON"},
 		},
 		{
-			name:        "internal error",
-			body:        `{"id":"sms-42","text":"Заблокируйте карту 1234"}`,
+			name:   "internal error",
+			body:   `{"id":"sms-42","text":"Заблокируйте карту 1234"}`,
+			status: http.StatusInternalServerError,
+			want:   map[string]string{"error": "Не удалось обработать SMS"},
+
 			parserError: errors.New("internal parser details"),
-			status:      http.StatusInternalServerError,
-			want:        map[string]string{"error": "Не удалось обработать SMS"},
 		},
 	}
 
@@ -145,6 +147,7 @@ func TestPostSMS(t *testing.T) {
 	}
 }
 
+// Проверяет записи и метрики при параллельных запросах
 func TestHTTPMetricsWithConcurrentRequests(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "log_storage.log")
 	logs := openTestLogs(t, path)
@@ -153,9 +156,18 @@ func TestHTTPMetricsWithConcurrentRequests(t *testing.T) {
 		text   string
 		status int
 	}{
-		{text: "Заблокируйте карту 1234", status: http.StatusOK},
-		{text: "Заблокируйте карту", status: http.StatusOK},
-		{text: "", status: http.StatusBadRequest},
+		{
+			text:   "Заблокируйте карту 1234",
+			status: http.StatusOK,
+		},
+		{
+			text:   "Заблокируйте карту",
+			status: http.StatusOK,
+		},
+		{
+			text:   "",
+			status: http.StatusBadRequest,
+		},
 	}
 
 	const rounds = 12
@@ -224,6 +236,7 @@ func TestHTTPMetricsWithConcurrentRequests(t *testing.T) {
 	}
 }
 
+// Проверяет поиск по ID и метрики после повторного открытия журнала
 func TestReadLogsAndMetricsAfterReopening(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "log_storage.log")
 	logs, err := outbound.OpenLogStorage(path)
@@ -248,10 +261,26 @@ func TestReadLogsAndMetricsAfterReopening(t *testing.T) {
 		status int
 		want   string
 	}{
-		{"/logs?id=sms-42", 200, `{"id":"sms-42","status":"manual_review"}`},
-		{"/logs?id=missing", 404, `"error"`},
-		{"/logs", 400, `"error"`},
-		{"/metrics", 200, `"requests":3,"errors":1,"manual_reviews":1`},
+		{
+			path:   "/logs?id=sms-42",
+			status: 200,
+			want:   `{"id":"sms-42","status":"manual_review"}`,
+		},
+		{
+			path:   "/logs?id=missing",
+			status: 404,
+			want:   `"error"`,
+		},
+		{
+			path:   "/logs",
+			status: 400,
+			want:   `"error"`,
+		},
+		{
+			path:   "/metrics",
+			status: 200,
+			want:   `"requests":3,"errors":1,"manual_reviews":1`,
+		},
 	} {
 		response := httptest.NewRecorder()
 		handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, test.path, nil))
@@ -261,6 +290,7 @@ func TestReadLogsAndMetricsAfterReopening(t *testing.T) {
 	}
 }
 
+// Проверяет пустые метрики и ответ 500 при недоступном журнале
 func TestHTTPWithEmptyOrUnavailableLog(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "log_storage.log")
 	logs, err := outbound.OpenLogStorage(path)
@@ -284,6 +314,7 @@ func TestHTTPWithEmptyOrUnavailableLog(t *testing.T) {
 	}
 }
 
+// Проверяет отдельный ID и результат для каждой строки ввода
 func TestRunConsoleProcessesLinesIndependently(t *testing.T) {
 	input := strings.NewReader("Заблокируйте карту 1234\r\n \t\r\nРазблокируйте карту 5678")
 	var output strings.Builder
@@ -315,6 +346,7 @@ func TestRunConsoleProcessesLinesIndependently(t *testing.T) {
 	}
 }
 
+// Проверяет возврат ошибки чтения без вызова парсера
 func TestRunConsoleReportsReadError(t *testing.T) {
 	readErr := errors.New("input unavailable")
 	execute := func(_, _ string) (domain.Result, error) {

@@ -2,6 +2,7 @@ package application
 
 import "smsparser/domain"
 
+// ParseSMS связывает парсер и журнал для обработки SMS
 type ParseSMS struct {
 	parse domain.Parser
 	logs  domain.LogStorage

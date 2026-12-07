@@ -17,6 +17,7 @@ const testMaxSMSTextLength = 1000
 
 var parseSMSForTest = outbound.NewParser(testMaxSMSTextLength)
 
+// Проверяет распознавание номера карты и причины ручного разбора
 func TestParseCardNumber(t *testing.T) {
 	tests := []struct {
 		name      string
@@ -91,6 +92,7 @@ func TestParseCardNumber(t *testing.T) {
 	}
 }
 
+// Проверяет ручной разбор при двух операциях в одной SMS
 func TestParseConflictingOperations(t *testing.T) {
 	for _, text := range []string{
 		"Заблокируйте или разблокируйте карту 1234",
@@ -106,6 +108,7 @@ func TestParseConflictingOperations(t *testing.T) {
 	}
 }
 
+// Проверяет пустой текст и границу длины SMS
 func TestParseValidatesText(t *testing.T) {
 	const prefix = "Заблокируйте карту 1234 "
 	atLimit := prefix + strings.Repeat("я", testMaxSMSTextLength-len([]rune(prefix)))
@@ -115,10 +118,26 @@ func TestParseValidatesText(t *testing.T) {
 		text      string
 		wantError string
 	}{
-		{name: "empty", wantError: "Поле text должно содержать текст SMS"},
-		{name: "whitespace", text: " \t\u00a0", wantError: "Поле text должно содержать текст SMS"},
-		{name: "1000 characters", text: atLimit},
-		{name: "1001 characters", text: atLimit + "я", wantError: "Поле text должно содержать не более 1000 символов"},
+		{
+			name:      "empty",
+			text:      "",
+			wantError: "Поле text должно содержать текст SMS",
+		},
+		{
+			name:      "whitespace",
+			text:      " \t\u00a0",
+			wantError: "Поле text должно содержать текст SMS",
+		},
+		{
+			name:      "1000 characters",
+			text:      atLimit,
+			wantError: "",
+		},
+		{
+			name:      "1001 characters",
+			text:      atLimit + "я",
+			wantError: "Поле text должно содержать не более 1000 символов",
+		},
 	}
 
 	for _, test := range tests {
@@ -137,6 +156,7 @@ func TestParseValidatesText(t *testing.T) {
 	}
 }
 
+// Проверяет валидацию ID, вызов парсера и результат сценария
 func TestParseSMSExecute(t *testing.T) {
 	tests := []struct {
 		name            string
@@ -168,9 +188,10 @@ func TestParseSMSExecute(t *testing.T) {
 			wantParserCalls: 1,
 		},
 		{
-			name:      "missing ID",
-			text:      "Заблокируйте карту 1234",
-			wantError: "Поле id обязательно",
+			name:            "missing ID",
+			text:            "Заблокируйте карту 1234",
+			wantError:       "Поле id обязательно",
+			wantParserCalls: 0,
 		},
 	}
 
@@ -200,6 +221,7 @@ func TestParseSMSExecute(t *testing.T) {
 	}
 }
 
+// Проверяет состав и значения технических полей журнала
 func TestLogStorageWritesOnlyTechnicalFields(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "log_storage.log")
 	logs, err := outbound.OpenLogStorage(path)
@@ -232,6 +254,7 @@ func TestLogStorageWritesOnlyTechnicalFields(t *testing.T) {
 	}
 }
 
+// Проверяет счётчики и суммарную длительность по записям журнала
 func TestMetricsReadsSavedDurations(t *testing.T) {
 	logs, err := outbound.OpenLogStorage(filepath.Join(t.TempDir(), "log_storage.log"))
 	if err != nil {

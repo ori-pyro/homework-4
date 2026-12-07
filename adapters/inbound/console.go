@@ -14,14 +14,14 @@ const smsIDBytes = 16
 func RunConsole(input io.Reader, output io.Writer, execute func(id, text string) (domain.Result, error)) error {
 	scanner := bufio.NewScanner(input)
 	for scanner.Scan() {
-		// Каждой строке даём свой ID.
+		// Генерируем отдельный ID для каждой строки
 		var id [smsIDBytes]byte
 		if _, err := rand.Read(id[:]); err != nil {
 			return fmt.Errorf("создание ID SMS: %w", err)
 		}
 		result, validationErr := execute(fmt.Sprintf("console-%x", id[:]), scanner.Text())
 		var writeErr error
-		// После ошибки ввода читаем следующее SMS.
+		// Ошибка одной строки не мешает разобрать следующую
 		if validationErr != nil {
 			_, writeErr = fmt.Fprintf(output, "Ошибка ввода: %v\n", validationErr)
 		} else {
