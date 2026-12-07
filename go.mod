@@ -1,3 +1,3 @@
-module github.com/ori-pyro/homework-4
+module smsparser
 
 go 1.22

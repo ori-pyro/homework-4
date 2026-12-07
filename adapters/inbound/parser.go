@@ -1,10 +1,12 @@
-package domain
+package inbound
 
 import (
 	"fmt"
 	"regexp"
 	"strings"
 	"unicode/utf8"
+
+	"smsparser/domain"
 )
 
 const (
@@ -13,44 +15,33 @@ const (
 	maxSMSTextLength = 1000
 )
 
-const (
-	StatusParsed       = "parsed"
-	StatusManualReview = "manual_review"
-)
-
 var (
 	smsTokenRegex = regexp.MustCompile(`[\p{L}\p{N}_]+|[^\s\p{Z}]`)
 	cardWordRegex = regexp.MustCompile(`^карт(а|ы|е|у|ой|ою|ам|ами|ах)?$`)
 	digitsRegex   = regexp.MustCompile(`^[0-9]+$`)
 )
 
-type Result struct {
-	Last4  string
-	Type   string
-	Status string
-	Reason string
+// Parse проверяет текст и разбирает SMS.
+func Parse(text string) (domain.Result, error) {
+	if err := validateText(text); err != nil {
+		return domain.Result{}, err
+	}
+	return analyze(text), nil
 }
 
-type InputError string
-
-func (err InputError) Error() string {
-	return string(err)
-}
-
-func ValidateText(text string) error {
+func validateText(text string) error {
 	if strings.TrimSpace(text) == "" {
-		return InputError("Поле text должно содержать текст SMS")
+		return domain.InputError("Поле text должно содержать текст SMS")
 	}
 	// Считаем длину SMS в символах.
 	if utf8.RuneCountInString(text) > maxSMSTextLength {
-		return InputError(fmt.Sprintf("Поле text должно содержать не более %d символов", maxSMSTextLength))
+		return domain.InputError(fmt.Sprintf("Поле text должно содержать не более %d символов", maxSMSTextLength))
 	}
 	return nil
 }
 
-// Analyze разбирает проверенный текст SMS.
-func Analyze(text string) Result {
-	r := Result{Status: StatusManualReview}
+func analyze(text string) domain.Result {
+	r := domain.Result{Status: domain.StatusManualReview}
 
 	lower := strings.ToLower(text)
 	hasBlock := strings.Contains(lower, "заблоки")
@@ -79,7 +70,7 @@ func Analyze(text string) Result {
 	}
 
 	r.Last4 = last4
-	r.Status = StatusParsed
+	r.Status = domain.StatusParsed
 	return r
 }
 

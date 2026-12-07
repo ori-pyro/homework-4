@@ -2,6 +2,7 @@
 /bin/
 /dist/
 /.local/
+/adapters/outbound/log_storage.log
 *.exe
 *.test
 *.out

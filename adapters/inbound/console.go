@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/ori-pyro/homework-4/internal/domain"
+	"smsparser/domain"
 )
 
 const smsIDBytes = 16

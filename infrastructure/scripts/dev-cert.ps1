@@ -1,5 +1,5 @@
 $ErrorActionPreference = 'Stop'
-$root = (Get-Item -LiteralPath (Join-Path $PSScriptRoot '..')).FullName
+$root = (Get-Item -LiteralPath (Join-Path $PSScriptRoot '../..')).FullName
 $sdk = Join-Path $root '.go-local\go'
 if (Test-Path -LiteralPath (Join-Path $sdk 'bin\go.exe')) {
     $go = Join-Path $sdk 'bin\go.exe'
