@@ -1,12 +1,14 @@
 package outbound
 
 import (
+	"context"
 	"io"
 	"log/slog"
+	"time"
 )
 
 type Journal struct {
-	logger *slog.Logger
+	handler slog.Handler
 }
 
 func NewJournal(output io.Writer) Journal {
@@ -21,9 +23,11 @@ func NewJournal(output io.Writer) Journal {
 			}
 		},
 	})
-	return Journal{logger: slog.New(handler)}
+	return Journal{handler: handler}
 }
 
-func (j Journal) Record(id, status string) {
-	j.logger.Info("", "id", id, "status", status)
+func (j Journal) Record(id, status string) error {
+	record := slog.NewRecord(time.Now(), slog.LevelInfo, "", 0)
+	record.AddAttrs(slog.String("id", id), slog.String("status", status))
+	return j.handler.Handle(context.Background(), record)
 }

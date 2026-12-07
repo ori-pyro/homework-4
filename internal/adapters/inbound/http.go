@@ -3,6 +3,7 @@ package inbound
 import (
 	"encoding/json"
 	"errors"
+	"github.com/ori-pyro/homework-4/internal/monitoring"
 	"io"
 	"net/http"
 	"time"
@@ -36,13 +37,6 @@ type errorResponse struct {
 	Error string `json:"error"`
 }
 
-type metricsResponse struct {
-	Requests        uint64  `json:"requests"`
-	Errors          uint64  `json:"errors"`
-	ManualReviews   uint64  `json:"manual_reviews"`
-	TotalDurationMS float64 `json:"total_duration_ms"`
-}
-
 func NewHTTPHandler(execute func(id, text string) (domain.Result, error), metrics HTTPMetrics) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /sms/parse", func(w http.ResponseWriter, r *http.Request) {
@@ -54,13 +48,7 @@ func NewHTTPHandler(execute func(id, text string) (domain.Result, error), metric
 		writeJSON(w, status, response)
 	})
 	mux.HandleFunc("GET /metrics", func(w http.ResponseWriter, _ *http.Request) {
-		values := metrics.Snapshot()
-		writeJSON(w, http.StatusOK, metricsResponse{
-			Requests:        values.Requests,
-			Errors:          values.Errors,
-			ManualReviews:   values.ManualReviews,
-			TotalDurationMS: float64(values.TotalDuration) / float64(time.Millisecond),
-		})
+		writeJSON(w, http.StatusOK, monitoring.FromSnapshot(metrics.Snapshot()))
 	})
 	return mux
 }

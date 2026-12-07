@@ -22,7 +22,9 @@ func (p ParseSMS) Execute(id, text string) (domain.Result, error) {
 		return domain.Result{}, err
 	}
 
-	p.journal.Record(id, result.Status)
+	if err := p.journal.Record(id, result.Status); err != nil {
+		return domain.Result{}, err
+	}
 	if result.Status == domain.StatusManualReview {
 		p.metrics.RecordManualReview()
 	}

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/ori-pyro/homework-4/internal/adapters/inbound"
 	"github.com/ori-pyro/homework-4/internal/adapters/outbound"
@@ -92,7 +93,7 @@ func TestPostSMS(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			metrics := &outbound.Metrics{}
-			parse := domain.Parse
+			parse := outbound.ParseByRules
 			if test.parserError != nil {
 				parse = func(string) (domain.Result, error) {
 					return domain.Result{}, test.parserError
@@ -125,7 +126,7 @@ func TestPostSMS(t *testing.T) {
 func TestHTTPMetricsWithConcurrentRequests(t *testing.T) {
 	var journalOutput bytes.Buffer
 	metrics := &outbound.Metrics{}
-	parseSMS := application.NewParseSMS(domain.Parse, outbound.NewJournal(&journalOutput), metrics)
+	parseSMS := application.NewParseSMS(outbound.ParseByRules, outbound.NewJournal(&journalOutput), metrics)
 	handler := inbound.NewHTTPHandler(parseSMS.Execute, metrics)
 	inputs := []struct {
 		text   string
@@ -156,6 +157,10 @@ func TestHTTPMetricsWithConcurrentRequests(t *testing.T) {
 	}
 	workers.Wait()
 
+	// Проверяем дробные миллисекунды независимо от точности системных часов.
+	metrics.RecordRequest(1500*time.Microsecond, false)
+	wantDuration := float64(metrics.Snapshot().TotalDuration) / float64(time.Millisecond)
+	wantRequests := rounds*len(inputs) + 1
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/metrics", nil))
 	var snapshot struct {
@@ -170,10 +175,10 @@ func TestHTTPMetricsWithConcurrentRequests(t *testing.T) {
 	if err := json.Unmarshal(response.Body.Bytes(), &snapshot); err != nil {
 		t.Fatalf("invalid metrics JSON: %v", err)
 	}
-	if snapshot.Requests != rounds*len(inputs) || snapshot.Errors != rounds ||
-		snapshot.ManualReviews != rounds || snapshot.TotalDurationMS <= 0 {
-		t.Errorf("metrics = %+v, want %d requests, %d errors, %d manual reviews and positive duration",
-			snapshot, rounds*len(inputs), rounds, rounds)
+	if snapshot.Requests != wantRequests || snapshot.Errors != rounds ||
+		snapshot.ManualReviews != rounds || snapshot.TotalDurationMS != wantDuration {
+		t.Errorf("metrics = %+v, want %d requests, %d errors, %d manual reviews and %v ms",
+			snapshot, wantRequests, rounds, rounds, wantDuration)
 	}
 
 	ids := make(map[string]bool)
