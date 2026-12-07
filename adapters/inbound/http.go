@@ -60,7 +60,7 @@ func NewHTTPHandler(parseSMS application.ParseSMS, getLogs application.GetLogs, 
 		if parsed, ok := response.(smsResponse); ok {
 			entry.Status = parsed.Status
 		}
-		// Подтверждаем результат только после записи в журнал.
+		// Отправляем результат только после сохранения записи
 		if err := parseSMS.Record(entry); err != nil {
 			slog.Error("Ошибка записи журнала", "error", err)
 			writeJSON(w, http.StatusInternalServerError, errorResponse{Error: internalErrorMessage})
@@ -138,6 +138,7 @@ func parseRequest(body io.Reader, execute func(id, text string) (domain.Result, 
 func writeJSON(w http.ResponseWriter, status int, value any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	// Статус уже отправлен, ответ заменить нельзя.
-	_ = json.NewEncoder(w).Encode(value)
+	if err := json.NewEncoder(w).Encode(value); err != nil {
+		slog.Warn("Ошибка отправки HTTP-ответа", "error", err)
+	}
 }

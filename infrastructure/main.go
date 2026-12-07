@@ -1,12 +1,10 @@
 package main
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
-	"os/signal"
 	"path/filepath"
 	"time"
 
@@ -15,7 +13,7 @@ import (
 	"smsparser/application"
 )
 
-// Настройки сервера из файла JSON
+// Настройки сервера из файла config.json
 type serverConfig struct {
 	HTTPAddr    string `json:"http_addr"`
 	HTTPTimeout string `json:"http_timeout"`
@@ -75,8 +73,5 @@ func runServer() error {
 		WriteTimeout:      timeout,
 	}
 
-	// Ctrl+C начинает остановку сервера
-	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
-	defer cancel()
-	return serve(ctx, server, config.TLSCertFile, config.TLSKeyFile, timeout)
+	return serve(server, config.TLSCertFile, config.TLSKeyFile)
 }

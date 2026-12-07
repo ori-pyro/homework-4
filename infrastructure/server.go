@@ -3,26 +3,26 @@ package main
 import (
 	"context"
 	"net/http"
-	"time"
+	"os"
+	"os/signal"
 )
 
-func serve(ctx context.Context, server *http.Server, certFile, keyFile string, timeout time.Duration) error {
+func serve(server *http.Server, certFile, keyFile string) error {
+	interrupt := make(chan os.Signal, 1)
+	signal.Notify(interrupt, os.Interrupt)
+	defer signal.Stop(interrupt)
+
+	// Буфер позволяет горутине завершиться после остановки сервера
 	stopped := make(chan error, 1)
 	go func() {
 		stopped <- server.ListenAndServeTLS(certFile, keyFile)
 	}()
+
 	select {
 	case err := <-stopped:
 		return err
-	case <-ctx.Done():
+	case <-interrupt:
+		// После Ctrl+C ждём текущие запросы перед закрытием журнала
+		return server.Shutdown(context.Background())
 	}
-
-	// Даём запросам закончиться до закрытия файла журнала.
-	shutdown, cancel := context.WithTimeout(context.Background(), timeout)
-	defer cancel()
-	if err := server.Shutdown(shutdown); err != nil {
-		server.Close()
-		return err
-	}
-	return nil
 }
