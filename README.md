@@ -8,7 +8,7 @@
 |---|---|
 | `domain/` | Тип результата разбора и интерфейсы ядра |
 | `application/` | Разбор SMS в `POST_parse_sms.go`, чтение журнала в `GET_logs.go`, чтение метрик в `GET_metrics.go` |
-| `adapters/` | Приём HTTP-запросов, парсер SMS в `inbound/parser.go`, локальный журнал и расчёт метрик |
+| `adapters/` | Приём HTTP-запросов, парсер SMS в `outbound/parser.go`, локальный журнал и расчёт метрик |
 | `infrastructure/` | Чтение настроек, подключение компонентов и запуск HTTPS-сервера |
 | `tests/` | Юнит-тесты в `unit_test.go`, интеграционные тесты в `integration_test.go` |
 
@@ -33,12 +33,14 @@ go run ./infrastructure
 
 Сервер запускается на `https://127.0.0.1:8080`. Остановить его можно через `Ctrl+C`.
 
-| Переменная | Значение по умолчанию | Назначение |
+Сервер читает настройки при запуске из [infrastructure/config.json](infrastructure/config.json). Относительные пути указаны от корня проекта.
+
+| Поле | Исходное значение | Назначение |
 |---|---|---|
-| `HTTP_ADDR` | `127.0.0.1:8080` | Адрес сервера |
-| `HTTP_TIMEOUT` | `10s` | Тайм-ауты чтения заголовков, чтения запроса и записи ответа |
-| `TLS_CERT_FILE`, `TLS_KEY_FILE` | `.local/cert.pem`, `.local/key.pem` | Сертификат и ключ HTTPS-сервера |
-| `LOG_FILE` | `adapters/outbound/log_storage.log` | Файл журнала |
+| `http_addr` | `127.0.0.1:8080` | Адрес сервера |
+| `http_timeout` | `10s` | Тайм-ауты чтения заголовков, чтения запроса и записи ответа |
+| `tls_cert_file`, `tls_key_file` | `.local/cert.pem`, `.local/key.pem` | Сертификат и ключ HTTPS-сервера |
+| `log_file` | `adapters/outbound/log_storage.log` | Файл журнала |
 
 ## Запросы
 

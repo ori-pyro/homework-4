@@ -113,7 +113,7 @@ func TestPostSMS(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			logs := openTestLogs(t, filepath.Join(t.TempDir(), "log_storage.log"))
-			parse := inbound.Parse
+			parse := outbound.Parse
 			if test.parserError != nil {
 				parse = func(string) (domain.Result, error) {
 					return domain.Result{}, test.parserError
@@ -145,7 +145,7 @@ func TestPostSMS(t *testing.T) {
 func TestHTTPMetricsWithConcurrentRequests(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "log_storage.log")
 	logs := openTestLogs(t, path)
-	handler := newTestHTTPHandler(inbound.Parse, logs)
+	handler := newTestHTTPHandler(outbound.Parse, logs)
 	inputs := []struct {
 		text   string
 		status int
@@ -227,7 +227,7 @@ func TestReadLogsAndMetricsAfterReopening(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	handler := newTestHTTPHandler(inbound.Parse, logs)
+	handler := newTestHTTPHandler(outbound.Parse, logs)
 	for _, body := range []string{
 		`{"id":"sms-42","text":"Заблокируйте карту 1234"}`,
 		`{"id":"sms-42","text":"Заблокируйте карту"}`,
@@ -239,7 +239,7 @@ func TestReadLogsAndMetricsAfterReopening(t *testing.T) {
 		t.Fatal(err)
 	}
 	logs = openTestLogs(t, path)
-	handler = newTestHTTPHandler(inbound.Parse, logs)
+	handler = newTestHTTPHandler(outbound.Parse, logs)
 	for _, test := range []struct {
 		path   string
 		status int
@@ -264,7 +264,7 @@ func TestHTTPWithEmptyOrUnavailableLog(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	handler := newTestHTTPHandler(inbound.Parse, logs)
+	handler := newTestHTTPHandler(outbound.Parse, logs)
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/metrics", nil))
 	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"average_response_ms":null`) {
@@ -284,7 +284,7 @@ func TestHTTPWithEmptyOrUnavailableLog(t *testing.T) {
 func TestRunConsoleProcessesLinesIndependently(t *testing.T) {
 	input := strings.NewReader("Заблокируйте карту 1234\r\n \t\r\nРазблокируйте карту 5678")
 	var output strings.Builder
-	parseSMS := application.NewParseSMS(inbound.Parse, nil)
+	parseSMS := application.NewParseSMS(outbound.Parse, nil)
 	var ids []string
 	err := inbound.RunConsole(input, &output, func(id, text string) (domain.Result, error) {
 		ids = append(ids, id)

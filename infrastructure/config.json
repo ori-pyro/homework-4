@@ -1,0 +1,7 @@
+{
+  "http_addr": "127.0.0.1:8080",
+  "http_timeout": "10s",
+  "log_file": "adapters/outbound/log_storage.log",
+  "tls_cert_file": ".local/cert.pem",
+  "tls_key_file": ".local/key.pem"
+}
