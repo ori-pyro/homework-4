@@ -1,0 +1,14 @@
+# Сборка и тесты Go
+/bin/
+/dist/
+/.local/
+/adapters/outbound/log_storage.log
+*.exe
+*.test
+*.out
+*.coverprofile
+
+# Локальные переменные окружения
+/.env
+/.env.*
+!/.env.example

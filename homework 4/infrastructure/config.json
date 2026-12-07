@@ -1,0 +1,7 @@
+{
+  "http_addr": "127.0.0.1:8080",
+  "http_timeout": "10s",
+  "log_file": "adapters/outbound/log_storage.log",
+  "max_sms_text_length": 1000,
+  "max_json_body_bytes": 1048576
+}

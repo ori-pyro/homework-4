@@ -1,0 +1,160 @@
+openapi: 3.0.3
+info:
+  title: Разбор банковских SMS
+  version: '1.0'
+paths:
+  /sms/parse:
+    post:
+      summary: Определить тип операции и последние четыре цифры карты
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id, text]
+              properties:
+                id:
+                  type: string
+                  minLength: 1
+                  description: Идентификатор сообщения в SMS-канале
+                text:
+                  type: string
+                  minLength: 1
+                  maxLength: 1000
+                  pattern: '\S'
+            example:
+              id: sms-42
+              text: Заблокируйте карту 1234, потерял
+      responses:
+        '200':
+          description: SMS разобрано или помечено для ручной проверки
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    required: [status, operation, last4]
+                    properties:
+                      status:
+                        type: string
+                        enum: [parsed]
+                      operation:
+                        type: string
+                        enum: [block, unblock]
+                      last4:
+                        type: string
+                        pattern: '^[0-9]{4}$'
+                  - type: object
+                    required: [status, reason]
+                    properties:
+                      status:
+                        type: string
+                        enum: [manual_review]
+                      reason:
+                        type: string
+              examples:
+                parsed:
+                  summary: Операция и карта определены
+                  value: {status: parsed, operation: block, last4: '1234'}
+                manual:
+                  summary: Клиент попросил заблокировать карту без указания номера
+                  value: {status: manual_review, reason: Не указан номер карты}
+        '400':
+          description: Запрос не прошёл проверку
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example: {error: Поле text должно содержать текст SMS}
+        '500':
+          description: Внутренняя ошибка сервиса
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example: {error: Не удалось обработать SMS}
+  /logs:
+    get:
+      summary: Прочитать последний статус разбора по ID сообщения
+      parameters:
+        - name: id
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          description: Последний сохранённый статус разбора для указанного ID
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, status]
+                properties:
+                  id:
+                    type: string
+                  status:
+                    type: string
+                    enum: [parsed, manual_review]
+              example: {id: sms-42, status: parsed}
+        '400':
+          description: Не указан ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Для указанного ID ещё нет статуса разбора
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Не удалось прочитать журнал
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /metrics:
+    get:
+      summary: Прочитать показатели обработки SMS из журнала
+      responses:
+        '200':
+          description: Показатели по всем сохранённым запросам разбора SMS
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [requests, errors, manual_reviews, average_response_ms]
+                properties:
+                  requests:
+                    type: integer
+                    minimum: 0
+                  errors:
+                    type: integer
+                    minimum: 0
+                  manual_reviews:
+                    type: integer
+                    minimum: 0
+                  average_response_ms:
+                    type: number
+                    minimum: 0
+                    nullable: true
+                    description: Средняя длительность обработки в миллисекундах или null при пустом журнале
+              example: {requests: 100, errors: 2, manual_reviews: 5, average_response_ms: 24.5}
+        '500':
+          description: Не удалось прочитать журнал
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+components:
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
