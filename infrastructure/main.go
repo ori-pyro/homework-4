@@ -15,11 +15,11 @@ import (
 
 // Настройки сервера из файла config.json
 type serverConfig struct {
-	HTTPAddr    string `json:"http_addr"`
-	HTTPTimeout string `json:"http_timeout"`
-	LogFile     string `json:"log_file"`
-	TLSCertFile string `json:"tls_cert_file"`
-	TLSKeyFile  string `json:"tls_key_file"`
+	HTTPAddr         string `json:"http_addr"`
+	HTTPTimeout      string `json:"http_timeout"`
+	LogFile          string `json:"log_file"`
+	MaxSMSTextLength int    `json:"max_sms_text_length"`
+	MaxJSONBodyBytes int64  `json:"max_json_body_bytes"`
 }
 
 func main() {
@@ -43,8 +43,11 @@ func runServer() error {
 	}
 
 	// Проверяем обязательные настройки
-	if config.HTTPAddr == "" || config.LogFile == "" || config.TLSCertFile == "" || config.TLSKeyFile == "" {
-		return fmt.Errorf("в %s укажите http_addr, log_file, tls_cert_file и tls_key_file", configPath)
+	if config.HTTPAddr == "" || config.LogFile == "" {
+		return fmt.Errorf("в %s укажите http_addr и log_file", configPath)
+	}
+	if config.MaxSMSTextLength <= 0 || config.MaxJSONBodyBytes <= 0 {
+		return fmt.Errorf("max_sms_text_length и max_json_body_bytes должны быть положительными")
 	}
 	timeout, err := time.ParseDuration(config.HTTPTimeout)
 	if err != nil || timeout <= 0 {
@@ -62,16 +65,16 @@ func runServer() error {
 	defer logs.Close()
 
 	// Подключаем три сценария к HTTP-обработчику
-	parseSMS := application.NewParseSMS(outbound.Parse, logs)
+	parseSMS := application.NewParseSMS(outbound.NewParser(config.MaxSMSTextLength), logs)
 	getLogs := application.NewGetLogs(logs)
 	getMetrics := application.NewGetMetrics(outbound.NewMetrics(logs))
 	server := &http.Server{
 		Addr:              config.HTTPAddr,
-		Handler:           inbound.NewHTTPHandler(parseSMS, getLogs, getMetrics),
+		Handler:           inbound.NewHTTPHandler(parseSMS, getLogs, getMetrics, config.MaxJSONBodyBytes),
 		ReadTimeout:       timeout,
 		ReadHeaderTimeout: timeout,
 		WriteTimeout:      timeout,
 	}
 
-	return serve(server, config.TLSCertFile, config.TLSKeyFile)
+	return serve(server)
 }

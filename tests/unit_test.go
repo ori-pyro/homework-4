@@ -13,6 +13,10 @@ import (
 	"smsparser/domain"
 )
 
+const testMaxSMSTextLength = 1000
+
+var parseSMSForTest = outbound.NewParser(testMaxSMSTextLength)
+
 func TestParseCardNumber(t *testing.T) {
 	tests := []struct {
 		name      string
@@ -75,12 +79,12 @@ func TestParseCardNumber(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			got, err := outbound.Parse(test.text)
+			got, err := parseSMSForTest(test.text)
 			if err != nil {
-				t.Fatalf("outbound.Parse() returned an error: %v", err)
+				t.Fatalf("parseSMSForTest() returned an error: %v", err)
 			}
 			if got.Type != test.operation || got.Last4 != test.last4 || got.Status != test.status || got.Reason != test.reason {
-				t.Errorf("outbound.Parse() = {type: %q, last4: %q, status: %q, reason: %q}, want {%q, %q, %q, %q}",
+				t.Errorf("parseSMSForTest() = {type: %q, last4: %q, status: %q, reason: %q}, want {%q, %q, %q, %q}",
 					got.Type, got.Last4, got.Status, got.Reason, test.operation, test.last4, test.status, test.reason)
 			}
 		})
@@ -94,9 +98,9 @@ func TestParseConflictingOperations(t *testing.T) {
 	} {
 		t.Run(text, func(t *testing.T) {
 			want := domain.Result{Status: "manual_review", Reason: "Указаны блокировка и разблокировка"}
-			got, err := outbound.Parse(text)
+			got, err := parseSMSForTest(text)
 			if err != nil || got != want {
-				t.Fatalf("outbound.Parse() = (%+v, %v), want (%+v, nil)", got, err, want)
+				t.Fatalf("parseSMSForTest() = (%+v, %v), want (%+v, nil)", got, err, want)
 			}
 		})
 	}
@@ -104,7 +108,7 @@ func TestParseConflictingOperations(t *testing.T) {
 
 func TestParseValidatesText(t *testing.T) {
 	const prefix = "Заблокируйте карту 1234 "
-	atLimit := prefix + strings.Repeat("я", 1000-len([]rune(prefix)))
+	atLimit := prefix + strings.Repeat("я", testMaxSMSTextLength-len([]rune(prefix)))
 
 	tests := []struct {
 		name      string
@@ -119,15 +123,15 @@ func TestParseValidatesText(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			got, err := outbound.Parse(test.text)
+			got, err := parseSMSForTest(test.text)
 			if test.wantError != "" {
 				if err == nil || err.Error() != test.wantError || got != (domain.Result{}) {
-					t.Fatalf("outbound.Parse() = (%+v, %v), want an empty result and error %q", got, err, test.wantError)
+					t.Fatalf("parseSMSForTest() = (%+v, %v), want an empty result and error %q", got, err, test.wantError)
 				}
 				return
 			}
 			if err != nil || got.Status != "parsed" || got.Last4 != "1234" {
-				t.Fatalf("outbound.Parse() = (%+v, %v), want a parsed SMS with last4 1234", got, err)
+				t.Fatalf("parseSMSForTest() = (%+v, %v), want a parsed SMS with last4 1234", got, err)
 			}
 		})
 	}
@@ -178,7 +182,7 @@ func TestParseSMSExecute(t *testing.T) {
 				if text != test.text {
 					t.Fatalf("parser text = %q, want %q", text, test.text)
 				}
-				return outbound.Parse(text)
+				return parseSMSForTest(text)
 			}
 			parseSMS := application.NewParseSMS(parse, nil)
 			result, err := parseSMS.Execute(test.id, test.text)

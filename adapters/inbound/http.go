@@ -12,10 +12,7 @@ import (
 	"smsparser/domain"
 )
 
-const (
-	maxJSONBodyBytes     = 1 << 20
-	internalErrorMessage = "Не удалось обработать SMS"
-)
+const internalErrorMessage = "Не удалось обработать SMS"
 
 type smsRequest struct {
 	ID   string `json:"id"`
@@ -45,7 +42,7 @@ type metricsResponse struct {
 	AverageResponseMS *float64 `json:"average_response_ms"`
 }
 
-func NewHTTPHandler(parseSMS application.ParseSMS, getLogs application.GetLogs, getMetrics application.GetMetrics) http.Handler {
+func NewHTTPHandler(parseSMS application.ParseSMS, getLogs application.GetLogs, getMetrics application.GetMetrics, maxJSONBodyBytes int64) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /sms/parse", func(w http.ResponseWriter, r *http.Request) {
 		started := time.Now()

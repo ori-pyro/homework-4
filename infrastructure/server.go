@@ -7,7 +7,7 @@ import (
 	"os/signal"
 )
 
-func serve(server *http.Server, certFile, keyFile string) error {
+func serve(server *http.Server) error {
 	interrupt := make(chan os.Signal, 1)
 	signal.Notify(interrupt, os.Interrupt)
 	defer signal.Stop(interrupt)
@@ -15,7 +15,7 @@ func serve(server *http.Server, certFile, keyFile string) error {
 	// Буфер позволяет горутине завершиться после остановки сервера
 	stopped := make(chan error, 1)
 	go func() {
-		stopped <- server.ListenAndServeTLS(certFile, keyFile)
+		stopped <- server.ListenAndServe()
 	}()
 
 	select {

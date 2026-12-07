@@ -12,7 +12,6 @@ import (
 const (
 	fullCardLength   = 16
 	cardSuffixLength = 4
-	maxSMSTextLength = 1000
 )
 
 var (
@@ -21,21 +20,23 @@ var (
 	digitsRegex   = regexp.MustCompile(`^[0-9]+$`)
 )
 
-// Parse проверяет текст и разбирает SMS.
-func Parse(text string) (domain.Result, error) {
-	if err := validateText(text); err != nil {
-		return domain.Result{}, err
+// NewParser настраивает ограничение длины SMS
+func NewParser(maxTextLength int) domain.Parser {
+	return func(text string) (domain.Result, error) {
+		if err := validateText(text, maxTextLength); err != nil {
+			return domain.Result{}, err
+		}
+		return analyze(text), nil
 	}
-	return analyze(text), nil
 }
 
-func validateText(text string) error {
+func validateText(text string, maxTextLength int) error {
 	if strings.TrimSpace(text) == "" {
 		return domain.InputError("Поле text должно содержать текст SMS")
 	}
-	// Считаем длину SMS в символах.
-	if utf8.RuneCountInString(text) > maxSMSTextLength {
-		return domain.InputError(fmt.Sprintf("Поле text должно содержать не более %d символов", maxSMSTextLength))
+	// Считаем длину SMS в символах
+	if utf8.RuneCountInString(text) > maxTextLength {
+		return domain.InputError(fmt.Sprintf("Поле text должно содержать не более %d символов", maxTextLength))
 	}
 	return nil
 }
