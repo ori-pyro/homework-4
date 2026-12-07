@@ -24,5 +24,3 @@ dist/
 # Промежуточные материалы и данные для ручной проверки
 /.hw2-work-404602/
 /homework 4/sms.json
-/homework 4/test_sms.json
-/homework 4/команды сервера.md
