@@ -9,24 +9,40 @@
 ```powershell
 go test ./...
 go build ./...
-go run .
 ```
 
 Для переносимого Go в папке проекта можно вызвать `.\.go-local\go\bin\go.exe` вместо `go`.
+
+Один раз создайте локальный сертификат командой `.\scripts\dev-cert.ps1`. Сертификат и ключ появятся в `.local/`. Для локальной проверки оба HTTPS-сервера используют этот сертификат.
+
+Откройте три терминала в корне проекта. Запустите по одной команде в каждом.
+
+| Сервис | Команда | Что делает |
+|---|---|---|
+| Хранилище | `go run ./cmd/logstore` | Принимает `POST /logs` по HTTPS, добавляет ID и статус в `.local/journal.jsonl` и подтверждает сохранение на диск |
+| Мониторинг | `go run ./cmd/monitor` | Принимает показатели по HTTP. Панель доступна на `http://127.0.0.1:8081/` |
+| API разбора | `go run .` | Принимает SMS по HTTPS, вызывает адаптер парсера и передаёт результат в хранилище |
 
 | Переменная | Значение по умолчанию | Назначение |
 |---|---|---|
 | `HTTP_ADDR` | `127.0.0.1:8080` | Адрес сервера |
 | `HTTP_TIMEOUT` | `10s` | Тайм-ауты чтения заголовков, чтения запроса и записи ответа |
+| `TLS_CERT_FILE`, `TLS_KEY_FILE` | `.local/cert.pem`, `.local/key.pem` | Сертификат и ключ HTTPS-сервиса |
+| `LOG_CA_FILE` | Значение `TLS_CERT_FILE` | Сертификат, которому API доверяет при соединении с хранилищем |
+| `LOG_URL` | `https://127.0.0.1:8444/logs` | Адрес приёма записей журнала |
+| `LOG_ADDR` | `127.0.0.1:8444` | Адрес процесса хранилища |
+| `LOG_FILE` | `.local/journal.jsonl` | Постоянный файл журнала |
+| `MONITOR_URL` | `http://127.0.0.1:8081/metrics` | Адрес отправки показателей |
+| `MONITOR_ADDR` | `127.0.0.1:8081` | Адрес процесса мониторинга |
 
 ## Запросы
 
-Откройте второй терминал PowerShell, пока сервер запущен.
+Отправьте запрос из отдельного терминала PowerShell.
 
 ```powershell
 $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 '{"id":"sms-42","text":"Заблокируйте карту 1234"}' |
-    curl.exe -i -X POST -H "Content-Type: application/json" --data-binary '@-' http://127.0.0.1:8080/sms/parse
+    curl.exe --cacert .local/cert.pem -i -X POST -H "Content-Type: application/json" --data-binary '@-' https://127.0.0.1:8080/sms/parse
 ```
 
 Ответ `200 OK` содержит результат разбора.
@@ -39,13 +55,15 @@ $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 
 ```powershell
 '{"id":"sms-43","text":""}' |
-    curl.exe -i -X POST -H "Content-Type: application/json" --data-binary '@-' http://127.0.0.1:8080/sms/parse
+    curl.exe --cacert .local/cert.pem -i -X POST -H "Content-Type: application/json" --data-binary '@-' https://127.0.0.1:8080/sms/parse
 ```
 
 `GET /metrics` показывает число запросов разбора (`requests`), число ошибок (`errors`), число ручных разборов (`manual_reviews`) и суммарное время обработки (`total_duration_ms`) с момента запуска.
 
 ```powershell
-curl.exe http://127.0.0.1:8080/metrics
+curl.exe --cacert .local/cert.pem https://127.0.0.1:8080/metrics
 ```
 
-Журнал содержит по одной JSON-строке на завершённый разбор с полями `id` и `status`.
+API отправляет снимок счётчиков мониторингу раз в две секунды. Панель показывает число запросов, ошибки, среднее время разбора и долю ручных проверок с момента запуска API.
+
+Откройте журнал командой `Get-Content .local/journal.jsonl -Encoding UTF8`. После перезапуска хранилище дописывает строки в тот же файл. Если хранилище недоступно или запись не удалась, API возвращает `500`.

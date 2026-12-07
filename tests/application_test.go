@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"github.com/ori-pyro/homework-4/internal/adapters/outbound"
 	"slices"
 	"testing"
 
@@ -17,8 +18,9 @@ type recordingJournal struct {
 	records []journalRecord
 }
 
-func (j *recordingJournal) Record(id, status string) {
+func (j *recordingJournal) Record(id, status string) error {
 	j.records = append(j.records, journalRecord{id: id, status: status})
+	return nil
 }
 
 type countingMetrics struct {
@@ -78,7 +80,7 @@ func TestParseSMSExecute(t *testing.T) {
 				if text != test.text {
 					t.Fatalf("parser text = %q, want %q", text, test.text)
 				}
-				return domain.Parse(text)
+				return outbound.ParseByRules(text)
 			}
 			parseSMS := application.NewParseSMS(parse, journal, metrics)
 			result, err := parseSMS.Execute(test.id, test.text)

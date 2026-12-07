@@ -1,6 +1,7 @@
 # Сборка и тесты Go
 /bin/
 /dist/
+/.local/
 *.exe
 *.test
 *.out

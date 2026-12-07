@@ -37,7 +37,7 @@ func (err InputError) Error() string {
 	return string(err)
 }
 
-func validateSMSText(text string) error {
+func ValidateText(text string) error {
 	if strings.TrimSpace(text) == "" {
 		return InputError("Поле text должно содержать текст SMS")
 	}
@@ -48,12 +48,8 @@ func validateSMSText(text string) error {
 	return nil
 }
 
-// Parse проверяет текст и разбирает SMS.
-func Parse(text string) (Result, error) {
-	if err := validateSMSText(text); err != nil {
-		return Result{}, err
-	}
-
+// Analyze разбирает проверенный текст SMS.
+func Analyze(text string) Result {
 	r := Result{Status: StatusManualReview}
 
 	lower := strings.ToLower(text)
@@ -63,7 +59,7 @@ func Parse(text string) (Result, error) {
 	case hasBlock && hasUnblock:
 		// При двух операциях оставляем выбор оператору.
 		r.Reason = "Указаны блокировка и разблокировка"
-		return r, nil
+		return r
 	case hasBlock:
 		r.Type = "block"
 	case hasUnblock:
@@ -75,16 +71,16 @@ func Parse(text string) (Result, error) {
 	last4, reason := extractCardSuffix(lower)
 	if reason != "" {
 		r.Reason = reason
-		return r, nil
+		return r
 	}
 	if r.Type == "unknown" {
 		r.Reason = "Не определён тип операции"
-		return r, nil
+		return r
 	}
 
 	r.Last4 = last4
 	r.Status = StatusParsed
-	return r, nil
+	return r
 }
 
 func extractCardSuffix(text string) (string, string) {

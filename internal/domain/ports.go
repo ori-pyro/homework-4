@@ -5,7 +5,7 @@ import "time"
 type Parser func(text string) (Result, error)
 
 type Journal interface {
-	Record(id, status string)
+	Record(id, status string) error
 }
 
 type Metrics interface {

@@ -2,6 +2,7 @@ package tests
 
 import (
 	"errors"
+	"github.com/ori-pyro/homework-4/internal/adapters/outbound"
 	"io"
 	"strings"
 	"testing"
@@ -16,7 +17,7 @@ func TestRunConsoleProcessesLinesIndependently(t *testing.T) {
 	input := strings.NewReader("Заблокируйте карту 1234\r\n \t\r\nРазблокируйте карту 5678")
 	var output strings.Builder
 	journal := &recordingJournal{}
-	parseSMS := application.NewParseSMS(domain.Parse, journal, &countingMetrics{})
+	parseSMS := application.NewParseSMS(outbound.ParseByRules, journal, &countingMetrics{})
 	if err := inbound.RunConsole(input, &output, parseSMS.Execute); err != nil {
 		t.Fatalf("RunConsole() returned an error: %v", err)
 	}

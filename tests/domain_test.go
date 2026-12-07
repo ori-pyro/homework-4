@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"github.com/ori-pyro/homework-4/internal/adapters/outbound"
 	"strings"
 	"testing"
 
@@ -69,12 +70,12 @@ func TestParseCardNumber(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			got, err := domain.Parse(test.text)
+			got, err := outbound.ParseByRules(test.text)
 			if err != nil {
-				t.Fatalf("domain.Parse() returned an error: %v", err)
+				t.Fatalf("outbound.ParseByRules() returned an error: %v", err)
 			}
 			if got.Type != test.operation || got.Last4 != test.last4 || got.Status != test.status || got.Reason != test.reason {
-				t.Errorf("domain.Parse() = {type: %q, last4: %q, status: %q, reason: %q}, want {%q, %q, %q, %q}",
+				t.Errorf("outbound.ParseByRules() = {type: %q, last4: %q, status: %q, reason: %q}, want {%q, %q, %q, %q}",
 					got.Type, got.Last4, got.Status, got.Reason, test.operation, test.last4, test.status, test.reason)
 			}
 		})
@@ -88,9 +89,9 @@ func TestParseConflictingOperations(t *testing.T) {
 	} {
 		t.Run(text, func(t *testing.T) {
 			want := domain.Result{Status: "manual_review", Reason: "Указаны блокировка и разблокировка"}
-			got, err := domain.Parse(text)
+			got, err := outbound.ParseByRules(text)
 			if err != nil || got != want {
-				t.Fatalf("domain.Parse() = (%+v, %v), want (%+v, nil)", got, err, want)
+				t.Fatalf("outbound.ParseByRules() = (%+v, %v), want (%+v, nil)", got, err, want)
 			}
 		})
 	}
@@ -113,15 +114,15 @@ func TestParseValidatesText(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			got, err := domain.Parse(test.text)
+			got, err := outbound.ParseByRules(test.text)
 			if test.wantError != "" {
 				if err == nil || err.Error() != test.wantError || got != (domain.Result{}) {
-					t.Fatalf("domain.Parse() = (%+v, %v), want an empty result and error %q", got, err, test.wantError)
+					t.Fatalf("outbound.ParseByRules() = (%+v, %v), want an empty result and error %q", got, err, test.wantError)
 				}
 				return
 			}
 			if err != nil || got.Status != "parsed" || got.Last4 != "1234" {
-				t.Fatalf("domain.Parse() = (%+v, %v), want a parsed SMS with last4 1234", got, err)
+				t.Fatalf("outbound.ParseByRules() = (%+v, %v), want a parsed SMS with last4 1234", got, err)
 			}
 		})
 	}
