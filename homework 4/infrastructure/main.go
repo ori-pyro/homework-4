@@ -33,12 +33,12 @@ func main() {
 func runServer() error {
 	// Читаем настройки при запуске
 	const configPath = "infrastructure/config.json"
-	data, err := os.ReadFile(configPath)
+	data, err := os.ReadFile(configPath) // Читаем файл
 	if err != nil {
 		return fmt.Errorf("чтение настроек: %w", err)
 	}
 	var config serverConfig
-	if err := json.Unmarshal(data, &config); err != nil {
+	if err := json.Unmarshal(data, &config); err != nil { // Записываем data в config
 		return fmt.Errorf("разбор %s: %w", configPath, err)
 	}
 

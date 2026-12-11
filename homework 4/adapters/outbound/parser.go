@@ -32,7 +32,7 @@ func NewParser(maxTextLength int) domain.Parser {
 
 func validateText(text string, maxTextLength int) error {
 	if strings.TrimSpace(text) == "" {
-		return domain.InputError("Поле text должно содержать текст SMS")
+		return domain.InputError("Поле text должно быть не пустым")
 	}
 	// Лимит применяется к числу символов
 	if utf8.RuneCountInString(text) > maxTextLength {

@@ -25,7 +25,7 @@ func OpenLogStorage(path string) (*LogStorage, error) {
 	if err != nil {
 		return nil, err
 	}
-	handler := slog.NewJSONHandler(file, &slog.HandlerOptions{
+	handler := slog.NewJSONHandler(file, &slog.HandlerOptions{ // Задаём формат таблицы в файле логов
 		ReplaceAttr: func(_ []string, attr slog.Attr) slog.Attr {
 			switch attr.Key {
 			case slog.LevelKey, slog.MessageKey:

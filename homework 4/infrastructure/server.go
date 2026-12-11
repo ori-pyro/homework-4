@@ -15,10 +15,10 @@ func serve(server *http.Server) error {
 	// Буфер позволяет отправить ошибку даже после Ctrl+C
 	stopped := make(chan error, 1)
 	go func() {
-		stopped <- server.ListenAndServe()
+		stopped <- server.ListenAndServe() // Запуск сервера
 	}()
 
-	select {
+	select { // Ждём сигнал от любого из каналов, выполняем первый
 	case err := <-stopped:
 		return err
 	case <-interrupt:
