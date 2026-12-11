@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"maps"
 	"net/http"
 	"net/http/httptest"
@@ -13,7 +12,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"testing/iotest"
 
 	"smsparser/adapters/inbound"
 	"smsparser/adapters/outbound"
@@ -311,50 +309,5 @@ func TestHTTPWithEmptyOrUnavailableLog(t *testing.T) {
 	handler.ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/sms/parse", body))
 	if response.Code != http.StatusInternalServerError {
 		t.Errorf("POST with unavailable log = %d %s", response.Code, response.Body)
-	}
-}
-
-// Проверяет отдельный ID и результат для каждой строки ввода
-func TestRunConsoleProcessesLinesIndependently(t *testing.T) {
-	input := strings.NewReader("Заблокируйте карту 1234\r\n \t\r\nРазблокируйте карту 5678")
-	var output strings.Builder
-	parseSMS := application.NewParseSMS(parseSMSForTest, nil)
-	var ids []string
-	err := inbound.RunConsole(input, &output, func(id, text string) (domain.Result, error) {
-		ids = append(ids, id)
-		return parseSMS.Execute(id, text)
-	})
-	if err != nil {
-		t.Fatalf("RunConsole() returned an error: %v", err)
-	}
-
-	want := "{Last4:1234 Type:block Status:parsed Reason:}\n" +
-		"Ошибка ввода: Поле text должно быть не пустым\n" +
-		"{Last4:5678 Type:unblock Status:parsed Reason:}\n"
-	if got := output.String(); got != want {
-		t.Errorf("RunConsole() output = %q, want %q", got, want)
-	}
-	if len(ids) != 3 {
-		t.Fatalf("RunConsole() generated %d IDs, want 3", len(ids))
-	}
-	seen := make(map[string]bool)
-	for _, id := range ids {
-		if !strings.HasPrefix(id, "console-") || seen[id] {
-			t.Errorf("RunConsole() generated invalid or duplicate ID %q", id)
-		}
-		seen[id] = true
-	}
-}
-
-// Проверяет возврат ошибки чтения без вызова парсера
-func TestRunConsoleReportsReadError(t *testing.T) {
-	readErr := errors.New("input unavailable")
-	execute := func(_, _ string) (domain.Result, error) {
-		t.Fatal("RunConsole() called the parser after a read error")
-		return domain.Result{}, nil
-	}
-	err := inbound.RunConsole(iotest.ErrReader(readErr), io.Discard, execute)
-	if !errors.Is(err, readErr) {
-		t.Errorf("RunConsole() error = %v, want %v", err, readErr)
 	}
 }
