@@ -121,12 +121,12 @@ func TestParseValidatesText(t *testing.T) {
 		{
 			name:      "empty",
 			text:      "",
-			wantError: "Поле text должно содержать текст SMS",
+			wantError: "Поле text должно быть не пустым",
 		},
 		{
 			name:      "whitespace",
 			text:      " \t\u00a0",
-			wantError: "Поле text должно содержать текст SMS",
+			wantError: "Поле text должно быть не пустым",
 		},
 		{
 			name:      "1000 characters",
@@ -184,7 +184,7 @@ func TestParseSMSExecute(t *testing.T) {
 			name:            "invalid text",
 			id:              "sms-42",
 			text:            " ",
-			wantError:       "Поле text должно содержать текст SMS",
+			wantError:       "Поле text должно быть не пустым",
 			wantParserCalls: 1,
 		},
 		{

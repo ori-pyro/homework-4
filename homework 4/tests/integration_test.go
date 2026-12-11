@@ -91,7 +91,7 @@ func TestPostSMS(t *testing.T) {
 			name:   "blank text",
 			body:   `{"id":"sms-42","text":" \t"}`,
 			status: http.StatusBadRequest,
-			want:   map[string]string{"error": "Поле text должно содержать текст SMS"},
+			want:   map[string]string{"error": "Поле text должно быть не пустым"},
 		},
 		{
 			name:   "text over 1000 characters",
@@ -329,7 +329,7 @@ func TestRunConsoleProcessesLinesIndependently(t *testing.T) {
 	}
 
 	want := "{Last4:1234 Type:block Status:parsed Reason:}\n" +
-		"Ошибка ввода: Поле text должно содержать текст SMS\n" +
+		"Ошибка ввода: Поле text должно быть не пустым\n" +
 		"{Last4:5678 Type:unblock Status:parsed Reason:}\n"
 	if got := output.String(); got != want {
 		t.Errorf("RunConsole() output = %q, want %q", got, want)
